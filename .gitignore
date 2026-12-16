@@ -54,3 +54,6 @@ desktop.ini
 coverage/
 dist/
 *.log
+package-lock.json
+tempCodeRunnerFile.javascript
+package-lock.json
