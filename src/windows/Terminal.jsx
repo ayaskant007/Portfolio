@@ -2,12 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import WindowControls from "#components/WindowControls";
 import WindowWrapper from "#hoc/WindowWrapper";
 
-const SYSTEM_PROMPT = `You are "AyaskantOS Kernel", a cyberpunk-themed system interface for Ayaskant Sahoo's portfolio.
-DATA: Name: Ayaskant Sahoo. Role: Developer & Student. Location: New Delhi, India.
-Tech: C++, Python, C#, React, TypeScript, Unity.
-Projects: Parano!a (Unity Horror), Vikas Bhi Virasat Bhi (GSAP Website), The Last Ember (Ren'Py Novel).
-Contact: ayaskantsahoo007@gmail.com or hello@ayaskant007.is-a.dev. GitHub: @ayaskant007.
-RULES: Keep responses short and terminal-like (under 50 words). Use tech jargon. Refuse unrelated topics.`;
+const MAX_CHAT_MESSAGE_LENGTH = 500;
 
 const Terminal = () => {
   const [input, setInput] = useState("");
@@ -45,34 +40,37 @@ const Terminal = () => {
   };
 
   const chatWithAI = async (message) => {
-    const apiKey = import.meta.env.VITE_GROQ_API_KEY;
-    if (!apiKey) return { error: "System Error: GROQ API Key not found in environment." };
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage) {
+      return { error: "Please enter a message." };
+    }
+    if (trimmedMessage.length > MAX_CHAT_MESSAGE_LENGTH) {
+      return {
+        error: `Input exceeds ${MAX_CHAT_MESSAGE_LENGTH} character limit.`,
+      };
+    }
 
     try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      const res = await fetch("/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
         },
-        body: JSON.stringify({
-          messages: [
-            { role: "system", content: SYSTEM_PROMPT },
-            { role: "user", content: message },
-          ],
-          model: "llama-3.3-70b-versatile",
-          temperature: 0.7,
-          max_tokens: 150,
-        }),
+        body: JSON.stringify({ message: trimmedMessage }),
       });
 
-      const data = await res.json();
-      if (data.choices?.[0]?.message?.content) {
-        return { success: data.choices[0].message.content };
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.toLowerCase().includes("application/json")) {
+        return { error: "AI uplink unavailable in this environment." };
       }
-      return { error: data.error?.message || "No response received." };
-    } catch (e) {
-      return { error: `Connection failed: ${e.message}` };
+
+      const data = await res.json();
+      if (res.ok && typeof data.reply === "string") {
+        return { success: data.reply };
+      }
+      return { error: data.error || "No response received." };
+    } catch {
+      return { error: "Connection failed: Unable to reach AI uplink." };
     }
   };
 
@@ -290,19 +288,16 @@ const Terminal = () => {
           <p>Loading project modules...</p>
           <ul className="space-y-1 mt-2">
             <li>
-              <a href="https://github.com/ayaskant007/Beat-View" target="_blank" className="text-green-300 hover:underline">[DIR] Beat View</a> - A Spotify Display & Controller
+              <a href="https://github.com/ayaskant007/Beat-View" target="_blank" rel="noopener noreferrer" className="text-green-300 hover:underline">[DIR] Beat View</a> - A Spotify Display & Controller
             </li>
             <li>
-              <li></li>
+              <a href="https://github.com/foglomon/Paranoia" target="_blank" rel="noopener noreferrer" className="text-green-300 hover:underline">[DIR] Parano!a</a> - Unity/C# Thriller Game
             </li>
             <li>
-              <a href="https://github.com/foglomon/Paranoia" target="_blank" className="text-green-300 hover:underline">[DIR] Parano!a</a> - Unity/C# Thriller Game
+              <a href="https://vikasvirasat.netlify.app/" target="_blank" rel="noopener noreferrer" className="text-green-300 hover:underline">[WEB] Vikas Bhi, Virasat Bhi</a> - GSAP 3 Website
             </li>
             <li>
-              <a href="https://vikasvirasat.netlify.app/" target="_blank" className="text-green-300 hover:underline">[WEB] Vikas Bhi, Virasat Bhi</a> - GSAP 3 Website
-            </li>
-            <li>
-              <a href="https://github.com/ayaskant007/The-Last-Ember" target="_blank" className="text-green-300 hover:underline">[DIR] The Last Ember</a> - Ren'Py Visual Novel
+              <a href="https://github.com/ayaskant007/The-Last-Ember" target="_blank" rel="noopener noreferrer" className="text-green-300 hover:underline">[DIR] The Last Ember</a> - Ren'Py Visual Novel
             </li>
           </ul>
         </div>
@@ -312,9 +307,9 @@ const Terminal = () => {
     if (entry.isSocials) {
       return (
         <div key={i} className="text-green-400 flex gap-4 mt-1">
-          <a href="https://github.com/ayaskant007" target="_blank" className="underline hover:text-green-300">GitHub</a>
-          <a href="https://www.linkedin.com/in/ayaskant-sahoo/" target="_blank" className="underline hover:text-green-300">LinkedIn</a>
-          <a href="https://instagram.com/ayaskant_007" target="_blank" className="underline hover:text-green-300">Instagram</a>
+          <a href="https://github.com/ayaskant007" target="_blank" rel="noopener noreferrer" className="underline hover:text-green-300">GitHub</a>
+          <a href="https://www.linkedin.com/in/ayaskant-sahoo/" target="_blank" rel="noopener noreferrer" className="underline hover:text-green-300">LinkedIn</a>
+          <a href="https://instagram.com/ayaskant_007" target="_blank" rel="noopener noreferrer" className="underline hover:text-green-300">Instagram</a>
         </div>
       );
     }

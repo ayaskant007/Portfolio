@@ -15,8 +15,17 @@ const Finder = () => {
   const openItem = (item) => {
     if (item.fileType === "pdf") return openWindow("resume");
     if (item.kind === "folder") return setActiveLocation(item);
-    if (["url"].includes(item.fileType) && item.href)
-      return window.open(item.href, "_blank");
+    if (item.fileType === "url" && item.href) {
+      try {
+        const parsed = new URL(item.href);
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return window.open(parsed.toString(), "_blank", "noopener,noreferrer");
+        }
+      } catch {
+        return;
+      }
+      return;
+    }
 
     openWindow(`${item.fileType}${item.kind}`, item);
   };

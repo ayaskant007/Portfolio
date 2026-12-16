@@ -36,18 +36,19 @@ cd Portfolio
 npm install
 ```
 
-**3. Configure .env**
-To run the interactive AI chat within the custom Terminal app, you will need a Groq API key since the AI is a llama model which run through Groq. 
+**3. Configure .env (Optional, for AI Chat via Netlify Functions)**
+To run the interactive AI chat within the custom Terminal app, you will need a Groq API key configured as a **server-side** environment variable (never prefix secrets with `VITE_`).
 
-Create a `.env` file in the root directory and add your key:
+Create a `.env` file in the root directory (or configure `GROQ_API_KEY` in Netlify Site Settings) and add your key:
 ```env
-VITE_GROQ_API_KEY=your_api_key_here
+GROQ_API_KEY=your_api_key_here
 ```
 
 **4. Start the Dev Server**
 ```bash
 npm run dev
 ```
+*(To test the `/api/chat` serverless proxy locally, run `npx netlify dev` instead.)*
 
 Navigate to `http://localhost:5173`.
 

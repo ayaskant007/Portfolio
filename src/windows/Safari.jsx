@@ -14,26 +14,60 @@ import {
 
 const DEFAULT_URL = "https://ayaskant007.is-a.dev/";
 
+const isNestedFrame = () => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+};
+
+const validateSafeHttpsUrl = (raw) => {
+  const trimmed = typeof raw === "string" ? raw.trim() : "";
+  if (!trimmed || trimmed === "about:blank") return null;
+
+  const hasScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed);
+  const candidate = hasScheme ? trimmed : `https://${trimmed}`;
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "https:") return null;
+    if (parsed.username || parsed.password) return null;
+    if (!parsed.hostname || !parsed.hostname.includes(".")) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+};
+
 const Safari = () => {
   const isDark = useThemeStore((s) => s.isDark);
-  const [url, setUrl] = useState(DEFAULT_URL);
-  const [loadedUrl, setLoadedUrl] = useState(DEFAULT_URL);
+  const initialUrl = isNestedFrame() ? "about:blank" : DEFAULT_URL;
+  const [url, setUrl] = useState(initialUrl === "about:blank" ? "" : initialUrl);
+  const [loadedUrl, setLoadedUrl] = useState(initialUrl);
+  const [urlError, setUrlError] = useState("");
   const [tabs, setTabs] = useState([
-    { id: 1, title: "Portfolio", url: DEFAULT_URL },
+    { id: 1, title: "Portfolio", url: initialUrl },
   ]);
   const [activeTab, setActiveTab] = useState(1);
   const iframeRef = useRef(null);
 
   const handleNavigate = (e) => {
     e.preventDefault();
-    let targetUrl = url.trim();
-    if (!targetUrl.startsWith("http")) {
-      targetUrl = "https://" + targetUrl;
+    const safeUrl = validateSafeHttpsUrl(url);
+    if (!safeUrl) {
+      setUrlError("Only valid HTTPS URLs are allowed.");
+      return;
     }
-    setLoadedUrl(targetUrl);
+
+    setUrlError("");
+    setUrl(safeUrl);
+    setLoadedUrl(safeUrl);
     setTabs((prev) =>
       prev.map((t) =>
-        t.id === activeTab ? { ...t, url: targetUrl, title: targetUrl.replace(/https?:\/\//, "").split("/")[0] } : t,
+        t.id === activeTab
+          ? { ...t, url: safeUrl, title: new URL(safeUrl).hostname }
+          : t,
       ),
     );
   };
@@ -48,6 +82,7 @@ const Safari = () => {
     setTabs([...tabs, newTab]);
     setActiveTab(newId);
     setUrl("");
+    setUrlError("");
     setLoadedUrl("about:blank");
   };
 
@@ -56,16 +91,27 @@ const Safari = () => {
     const remaining = tabs.filter((t) => t.id !== id);
     setTabs(remaining);
     if (activeTab === id) {
-      setActiveTab(remaining[0].id);
-      setUrl(remaining[0].url);
-      setLoadedUrl(remaining[0].url);
+      const nextTab = remaining[0];
+      const safeNextUrl =
+        nextTab.url === "about:blank"
+          ? "about:blank"
+          : validateSafeHttpsUrl(nextTab.url) || "about:blank";
+      setActiveTab(nextTab.id);
+      setUrl(safeNextUrl === "about:blank" ? "" : safeNextUrl);
+      setUrlError("");
+      setLoadedUrl(safeNextUrl);
     }
   };
 
   const switchTab = (tab) => {
+    const safeTabUrl =
+      tab.url === "about:blank"
+        ? "about:blank"
+        : validateSafeHttpsUrl(tab.url) || "about:blank";
     setActiveTab(tab.id);
-    setUrl(tab.url);
-    setLoadedUrl(tab.url);
+    setUrl(safeTabUrl === "about:blank" ? "" : safeTabUrl);
+    setUrlError("");
+    setLoadedUrl(safeTabUrl);
   };
 
   const glassToolbar = {
@@ -172,7 +218,18 @@ const Safari = () => {
       )}
 
       <div className="flex-1 bg-white relative">
-        {loadedUrl === "about:blank" ? (
+        {urlError ? (
+          <div
+            className={`h-full flex flex-col items-center justify-center px-6 text-center ${isDark ? "bg-neutral-900" : "bg-gray-50"}`}
+          >
+            <p className="text-sm font-medium text-red-500">{urlError}</p>
+            <p
+              className={`text-xs mt-1 ${isDark ? "text-white/40" : "text-gray-400"}`}
+            >
+              Enter a secure https:// address to continue.
+            </p>
+          </div>
+        ) : loadedUrl === "about:blank" ? (
           <div
             className={`h-full flex flex-col items-center justify-center ${isDark ? "bg-neutral-900" : "bg-gray-50"}`}
           >
@@ -187,15 +244,30 @@ const Safari = () => {
               Type a URL above to browse
             </p>
           </div>
-        ) : (
-          <iframe
-            ref={iframeRef}
-            src={loadedUrl}
-            title="Safari Browser"
-            className="w-full h-full border-0 absolute inset-0"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-          />
-        )}
+        ) : (() => {
+          const isSameOrigin = (() => {
+            try {
+              return new URL(loadedUrl).origin === window.location.origin;
+            } catch {
+              return false;
+            }
+          })();
+
+          return (
+            <iframe
+              ref={iframeRef}
+              src={loadedUrl}
+              title="Safari Browser"
+              className="w-full h-full border-0 absolute inset-0"
+              referrerPolicy="no-referrer"
+              sandbox={
+                isSameOrigin
+                  ? undefined
+                  : "allow-scripts allow-forms allow-popups"
+              }
+            />
+          );
+        })()}
       </div>
     </div>
   );
